@@ -1,5 +1,5 @@
-import { StyleSheet, Text, View, Pressable } from 'react-native'
-import React, { useState } from 'react'
+import { StyleSheet, Text, View, Pressable, Animated, PanResponder } from 'react-native'
+import React, { useState, useRef } from 'react'
 import CardComponent from './Card'
 
 type CardSuit = 'heart' | 'spade' | 'clover' | 'poker'
@@ -42,9 +42,33 @@ const Home = () => {
   const [cards, setCards] = useState(createShuffledDeck())
   const [currentCardIndex, setCurrentCardIndex] = useState(0)
 
-  const handleCardClick = () => {
-    setCurrentCardIndex(currentCardIndex + 1)
-  }
+  const pan = useRef(new Animated.ValueXY()).current
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderMove: (_, gesture) => {
+        if (gesture.dy < 0) pan.setValue({ x: 0, y: gesture.dy })
+      },
+      onPanResponderRelease: (_, gesture) => {
+        if (gesture.dy < -100) {
+          Animated.timing(pan, {
+            toValue: { x: 0, y: -600 },
+            duration: 200,
+            useNativeDriver: false,
+          }).start(() => {
+            pan.setValue({ x: 0, y: 0 })
+            setCurrentCardIndex(prev => prev + 1)
+          })
+        } else {
+          Animated.spring(pan, {
+            toValue: { x: 0, y: 0 },
+            useNativeDriver: false,
+          }).start()
+        }
+      },
+    })
+  ).current
 
   const handleRestart = () => {
     setCards(createShuffledDeck())
@@ -57,12 +81,12 @@ const Home = () => {
     <View style={styles.container}>
       {!isDeckEmpty && (
         <>
-          <Pressable onPress={handleCardClick}>
+          <Animated.View style={{ transform: [{ translateY: pan.y }] }} {...panResponder.panHandlers}>
             <CardComponent 
               number={cards[currentCardIndex].number} 
               suit={cards[currentCardIndex].suit} 
             />
-          </Pressable>
+          </Animated.View>
           <Text style={styles.info}>Card {currentCardIndex + 1} of {cards.length}</Text>
         </>
       )}
